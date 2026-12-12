@@ -1,0 +1,16 @@
+
+# Data processing
+pandas
+numpy
+
+# Data visualization
+matplotlib
+seaborn
+plotly
+
+# Machine learning
+scikit-learn
+
+# Dashboard
+streamlit
+
