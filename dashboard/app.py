@@ -1,0 +1,871 @@
+
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+from pathlib import Path
+
+# ============================================================
+# 1. PAGE CONFIGURATION
+# ============================================================
+
+st.set_page_config(
+    page_title="Healthcare Claims & Utilization Analytics",
+    page_icon="🏥",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# ============================================================
+# 2. FILE PATHS AND DATA LOADING
+# ============================================================
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+OUTPUT_DIR = BASE_DIR / "outputs"
+
+
+@st.cache_data
+def load_data(filename):
+    file_path = OUTPUT_DIR / filename
+
+    if file_path.exists():
+        return pd.read_csv(file_path)
+
+    return pd.DataFrame()
+
+
+patient_clusters = load_data("patient_clusters.csv")
+patient_features = load_data("patient_features.csv")
+cluster_profiles = load_data("cluster_profiles.csv")
+cluster_metrics = load_data("cluster_metrics.csv")
+
+claims_anomalies = load_data("claims_anomalies.csv")
+anomaly_report = load_data("anomaly_report.csv")
+
+predictions = load_data("predictions.csv")
+model_evaluation = load_data("model_evaluation.csv")
+
+
+# ============================================================
+# 3. HEADER
+# ============================================================
+
+st.title("🏥 Healthcare Claims & Utilization Analytics")
+
+st.markdown(
+    """
+    An AI/ML-based healthcare analytics platform for understanding
+    patient utilization patterns, detecting unusual claims,
+    and predicting healthcare expenditure.
+    """
+)
+
+st.caption("Dataset: Synthea Synthetic Healthcare Records")
+
+# ============================================================
+# 4. SIDEBAR NAVIGATION
+# ============================================================
+
+st.sidebar.title("🏥 Healthcare Analytics")
+
+page = st.sidebar.radio(
+    "Navigate",
+    [
+        "Overview",
+        "Patient Clustering",
+        "Claims Anomalies",
+        "Expenditure Prediction"
+    ]
+)
+
+st.sidebar.divider()
+
+st.sidebar.caption("AI/ML Healthcare Analytics Project")
+
+
+# ============================================================
+# 5. OVERVIEW
+# ============================================================
+
+if page == "Overview":
+
+    st.header("Project Overview")
+
+    # Patient statistics
+    if not patient_clusters.empty:
+
+        total_patients = patient_clusters["PATIENT"].nunique()
+
+        clustered_data = patient_clusters[
+            patient_clusters["cluster"] != -1
+        ]
+
+        excluded_data = patient_clusters[
+            patient_clusters["cluster"] == -1
+        ]
+
+        clustered_patients = clustered_data["PATIENT"].nunique()
+        excluded_patients = excluded_data["PATIENT"].nunique()
+
+        total_clusters = clustered_data["cluster"].nunique()
+
+    else:
+        total_patients = 0
+        clustered_patients = 0
+        excluded_patients = 0
+        total_clusters = 0
+
+    # Claims statistics
+    total_claims = (
+        claims_anomalies["CLAIM_ID"].nunique()
+        if not claims_anomalies.empty
+        else 0
+    )
+
+    potential_anomalies = (
+        int((claims_anomalies["anomaly_label"] == 1).sum())
+        if not claims_anomalies.empty
+        else 0
+    )
+
+    anomaly_percentage = (
+        potential_anomalies / len(claims_anomalies) * 100
+        if not claims_anomalies.empty
+        else 0
+    )
+
+    # KPI row 1
+    st.subheader("Key Statistics")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    c1.metric("Total Patients", f"{total_patients:,}")
+    c2.metric("Patients Clustered", f"{clustered_patients:,}")
+    c3.metric("Excluded Patients", f"{excluded_patients:,}")
+    c4.metric("K-Means Clusters", total_clusters)
+
+    # KPI row 2
+    c5, c6, c7 = st.columns(3)
+
+    c5.metric("Claims Analyzed", f"{total_claims:,}")
+    c6.metric("Potential Anomalies", f"{potential_anomalies:,}")
+    c7.metric("Anomaly Percentage", f"{anomaly_percentage:.2f}%")
+
+    st.caption(
+        "Excluded patients were outside the clustering analysis window. "
+        "Potential anomalies are records flagged for human review, "
+        "not confirmed fraud."
+    )
+
+    st.divider()
+
+    # Module descriptions
+    st.subheader("Project Modules")
+
+    c1, c2, c3 = st.columns(3)
+
+    with c1:
+        st.markdown("### 👥 Patient Clustering")
+        st.write(
+            "Groups patients according to healthcare utilization "
+            "and expenditure patterns using K-Means clustering."
+        )
+
+    with c2:
+        st.markdown("### 🔍 Claims Anomaly Detection")
+        st.write(
+            "Identifies unusual claims using Isolation Forest "
+            "and duplicate detection."
+        )
+
+    with c3:
+        st.markdown("### 📈 Expenditure Prediction")
+        st.write(
+            "Uses machine learning to estimate monthly "
+            "healthcare expenditure."
+        )
+
+    st.divider()
+
+    # Expenditure overview chart
+    if not predictions.empty:
+
+        overview_data = predictions.copy()
+
+        overview_data["month"] = pd.to_datetime(
+            overview_data["month"],
+            errors="coerce"
+        )
+
+        overview_data = overview_data.dropna(
+            subset=["month"]
+        ).sort_values("month")
+
+        st.subheader("Monthly Expenditure Trend")
+
+        fig = px.line(
+            overview_data,
+            x="month",
+            y=["actual_expenditure", "predicted_expenditure"],
+            markers=True,
+            title="Actual vs Predicted Monthly Expenditure",
+            labels={
+                "value": "Expenditure",
+                "month": "Month",
+                "variable": "Series"
+            }
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+
+# ============================================================
+# 6. PATIENT CLUSTERING
+# ============================================================
+
+elif page == "Patient Clustering":
+
+    st.header("👥 Patient Utilization & Clustering")
+
+    if not patient_clusters.empty:
+
+        # Separate clustered and excluded patients
+        clustered_data = patient_clusters[
+            patient_clusters["cluster"] != -1
+        ].copy()
+
+        excluded_data = patient_clusters[
+            patient_clusters["cluster"] == -1
+        ].copy()
+
+        total_clustered = clustered_data["PATIENT"].nunique()
+        total_excluded = excluded_data["PATIENT"].nunique()
+
+        # KPIs
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric("Patients Clustered", f"{total_clustered:,}")
+        c2.metric("Excluded Patients", f"{total_excluded:,}")
+        c3.metric(
+            "K-Means Clusters",
+            clustered_data["cluster"].nunique()
+        )
+
+        st.divider()
+
+        # Cluster distribution
+        st.subheader("Patient Distribution Across Clusters")
+
+        cluster_counts = (
+            clustered_data["cluster"]
+            .value_counts()
+            .sort_index()
+            .reset_index()
+        )
+
+        cluster_counts.columns = ["Cluster", "Patients"]
+
+        fig = px.bar(
+            cluster_counts,
+            x="Cluster",
+            y="Patients",
+            color="Cluster",
+            text="Patients",
+            title="Distribution Across Four K-Means Clusters"
+        )
+
+        fig.update_traces(textposition="outside")
+
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.info(
+            f"{total_excluded:,} patients were excluded from clustering "
+            "because they were outside the analysis window. "
+            "Label -1 represents these patients, not a fifth K-Means cluster."
+        )
+
+        # Cluster profiles
+        st.divider()
+
+        st.subheader("Cluster Profiles")
+
+        if not cluster_profiles.empty:
+
+            st.dataframe(
+                cluster_profiles,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        # Cluster spend comparison
+        if (
+            not cluster_profiles.empty
+            and "mean_annual_cost" in cluster_profiles.columns
+        ):
+
+            st.subheader("Average Annual Cost by Cluster")
+
+            fig = px.bar(
+                cluster_profiles,
+                x="cluster",
+                y="mean_annual_cost",
+                color="cluster",
+                text_auto=".2s",
+                title="Mean Annual Cost Across Patient Clusters",
+                hover_data=["name", "members"]
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        # Clustering metrics
+        st.divider()
+
+        st.subheader("Clustering Algorithm Evaluation")
+
+        if not cluster_metrics.empty:
+
+            st.dataframe(
+                cluster_metrics,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        # Patient filtering
+        st.divider()
+
+        st.subheader("Explore Patient Assignments")
+
+        available_clusters = sorted(
+            clustered_data["cluster"].dropna().unique().tolist()
+        )
+
+        selected_cluster = st.selectbox(
+            "Select a cluster",
+            ["All"] + available_clusters
+        )
+
+        filtered_data = clustered_data.copy()
+
+        if selected_cluster != "All":
+
+            filtered_data = filtered_data[
+                filtered_data["cluster"] == selected_cluster
+            ]
+
+        st.write(f"Patients displayed: {len(filtered_data):,}")
+
+        st.dataframe(
+            filtered_data,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # Download assignments
+        st.download_button(
+            "Download Patient Cluster Assignments",
+            data=filtered_data.to_csv(index=False).encode("utf-8"),
+            file_name="patient_clusters_filtered.csv",
+            mime="text/csv"
+        )
+
+        # Excluded patient details
+        with st.expander("View Excluded Patients (Label -1)"):
+
+            st.write(
+                "These patients were outside the analysis window "
+                "and were not clustered."
+            )
+
+            st.dataframe(
+                excluded_data,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        # Patient feature exploration
+        if not patient_features.empty:
+
+            st.divider()
+
+            st.subheader("Patient Utilization Features")
+
+            feature_columns = [
+                "AGE",
+                "AGE_GROUP",
+                "n_encounters",
+                "annual_cost",
+                "n_active_conditions",
+                "n_medications",
+                "n_procedures",
+                "er_visits_per_year",
+                "cluster_name"
+            ]
+
+            available_columns = [
+                col for col in feature_columns
+                if col in patient_features.columns
+            ]
+
+            st.dataframe(
+                patient_features[available_columns],
+                use_container_width=True,
+                hide_index=True
+            )
+
+    else:
+        st.warning("Patient clustering data not found.")
+
+
+# ============================================================
+# 7. CLAIMS ANOMALY DETECTION
+# ============================================================
+
+elif page == "Claims Anomalies":
+
+    st.header("🔍 Claims Anomaly Detection")
+
+    if not claims_anomalies.empty:
+
+        # Overall statistics
+        total_claims = len(claims_anomalies)
+
+        flagged = claims_anomalies[
+            claims_anomalies["anomaly_label"] == 1
+        ]
+
+        normal = claims_anomalies[
+            claims_anomalies["anomaly_label"] == 0
+        ]
+
+        total_flagged = len(flagged)
+        total_normal = len(normal)
+
+        percentage = (
+            total_flagged / total_claims * 100
+            if total_claims > 0
+            else 0
+        )
+
+        # Detailed report method statistics
+        model_flags = (
+            int(anomaly_report["model_flag"].sum())
+            if "model_flag" in anomaly_report.columns
+            else 0
+        )
+
+        duplicate_flags = (
+            int(anomaly_report["duplicate_flag"].sum())
+            if "duplicate_flag" in anomaly_report.columns
+            else 0
+        )
+
+        both_flags = (
+            int(
+                (
+                    (anomaly_report["model_flag"] == 1) &
+                    (anomaly_report["duplicate_flag"] == 1)
+                ).sum()
+            )
+            if {"model_flag", "duplicate_flag"}.issubset(
+                anomaly_report.columns
+            )
+            else 0
+        )
+
+        # KPI row
+        st.subheader("Anomaly Detection Overview")
+
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric("Total Claims", f"{total_claims:,}")
+        c2.metric("Potential Anomalies", f"{total_flagged:,}")
+        c3.metric("Normal Claims", f"{total_normal:,}")
+        c4.metric("Flagged Percentage", f"{percentage:.2f}%")
+
+        st.caption(
+            "A claim is flagged if Isolation Forest or duplicate "
+            "detection identifies it as unusual."
+        )
+
+        st.divider()
+
+        # Method breakdown
+        st.subheader("Detection Method Breakdown")
+
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric("Isolation Forest Flags", f"{model_flags:,}")
+        c2.metric("Possible Duplicate Flags", f"{duplicate_flags:,}")
+        c3.metric("Flagged by Both", f"{both_flags:,}")
+
+        st.write(
+            "Final anomaly labels combine both detection methods. "
+            "Claims flagged by both methods are counted only once."
+        )
+
+        # Pie chart
+        st.divider()
+
+        st.subheader("Normal vs Potentially Anomalous Claims")
+
+        distribution = pd.DataFrame({
+            "Category": [
+                "Potential Anomalies",
+                "Normal Claims"
+            ],
+            "Count": [
+                total_flagged,
+                total_normal
+            ]
+        })
+
+        fig = px.pie(
+            distribution,
+            names="Category",
+            values="Count",
+            hole=0.45,
+            title="Distribution of Claims"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+        # Method comparison
+        st.subheader("Anomaly Detection Method Comparison")
+
+        methods = pd.DataFrame({
+            "Method": [
+                "Isolation Forest",
+                "Duplicate Detection"
+            ],
+            "Flagged Claims": [
+                model_flags,
+                duplicate_flags
+            ]
+        })
+
+        fig = px.bar(
+            methods,
+            x="Method",
+            y="Flagged Claims",
+            color="Method",
+            text="Flagged Claims",
+            title="Claims Flagged by Each Method"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    else:
+        st.warning("Claims anomaly output not found.")
+
+    # Detailed report
+    st.divider()
+
+    st.subheader("Reasons for Flagging")
+
+    if not anomaly_report.empty:
+
+        if "reason" in anomaly_report.columns:
+
+            reason_data = anomaly_report.copy()
+
+            reason_data["reason"] = (
+                reason_data["reason"]
+                .fillna("Not specified")
+                .str.strip()
+            )
+
+            reason_counts = (
+                reason_data["reason"]
+                .value_counts()
+                .reset_index()
+            )
+
+            reason_counts.columns = ["Reason", "Count"]
+
+            fig = px.bar(
+                reason_counts,
+                x="Count",
+                y="Reason",
+                orientation="h",
+                text="Count",
+                title="Reasons for Flagging Claims"
+            )
+
+            fig.update_layout(
+                yaxis={"categoryorder": "total ascending"}
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        # Score distribution
+        if "anomaly_score" in anomaly_report.columns:
+
+            st.subheader("Anomaly Score Distribution")
+
+            fig = px.histogram(
+                anomaly_report,
+                x="anomaly_score",
+                nbins=30,
+                title="Distribution of Anomaly Scores"
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        # Filtering
+        st.divider()
+
+        st.subheader("Explore Potentially Anomalous Claims")
+
+        filtered_report = anomaly_report.copy()
+
+        if "reason" in filtered_report.columns:
+
+            reasons = sorted(
+                filtered_report["reason"]
+                .dropna()
+                .unique()
+                .tolist()
+            )
+
+            selected_reason = st.selectbox(
+                "Filter by anomaly reason",
+                ["All"] + reasons
+            )
+
+            if selected_reason != "All":
+
+                filtered_report = filtered_report[
+                    filtered_report["reason"] == selected_reason
+                ]
+
+        display_columns = [
+            "CLAIMID",
+            "patient",
+            "claim_cost",
+            "line_items",
+            "anomaly_score",
+            "reason",
+            "duplicate_flag",
+            "model_flag"
+        ]
+
+        display_columns = [
+            col for col in display_columns
+            if col in filtered_report.columns
+        ]
+
+        st.write(
+            f"Records displayed: {len(filtered_report):,}"
+        )
+
+        st.dataframe(
+            filtered_report[display_columns],
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.download_button(
+            "Download Anomaly Report",
+            data=filtered_report.to_csv(index=False).encode("utf-8"),
+            file_name="anomaly_report.csv",
+            mime="text/csv"
+        )
+
+    else:
+        st.warning("Detailed anomaly report not found.")
+
+
+# ============================================================
+# 8. EXPENDITURE PREDICTION
+# ============================================================
+
+elif page == "Expenditure Prediction":
+
+    st.header("📈 Healthcare Expenditure Prediction")
+
+    if not predictions.empty:
+
+        prediction_data = predictions.copy()
+
+        prediction_data["month"] = pd.to_datetime(
+            prediction_data["month"],
+            errors="coerce"
+        )
+
+        prediction_data = prediction_data.dropna(
+            subset=["month"]
+        ).sort_values("month")
+
+        # Actual vs predicted chart
+        st.subheader("Actual vs Predicted Monthly Expenditure")
+
+        fig = px.line(
+            prediction_data,
+            x="month",
+            y=[
+                "actual_expenditure",
+                "predicted_expenditure"
+            ],
+            markers=True,
+            title="Monthly Expenditure Comparison",
+            labels={
+                "value": "Expenditure",
+                "month": "Month",
+                "variable": "Series"
+            }
+        )
+
+        fig.update_layout(
+            legend_title="Expenditure Type",
+            xaxis_title="Month",
+            yaxis_title="Expenditure"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+        # Error calculation
+        prediction_data["absolute_error"] = (
+            prediction_data["actual_expenditure"] -
+            prediction_data["predicted_expenditure"]
+        ).abs()
+
+        # Prediction KPIs
+        st.subheader("Prediction Summary")
+
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric(
+            "Mean Absolute Error",
+            f"{prediction_data['absolute_error'].mean():,.2f}"
+        )
+
+        c2.metric(
+            "Average Actual Expenditure",
+            f"{prediction_data['actual_expenditure'].mean():,.2f}"
+        )
+
+        c3.metric(
+            "Prediction Months",
+            f"{len(prediction_data):,}"
+        )
+
+        # Prediction table
+        st.divider()
+
+        st.subheader("Prediction Results")
+
+        display_predictions = prediction_data.copy()
+
+        display_predictions["month"] = (
+            display_predictions["month"].dt.strftime("%Y-%m")
+        )
+
+        st.dataframe(
+            display_predictions,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.download_button(
+            "Download Prediction Results",
+            data=display_predictions.to_csv(
+                index=False
+            ).encode("utf-8"),
+            file_name="predictions.csv",
+            mime="text/csv"
+        )
+
+        # Error visualization
+        st.subheader("Prediction Error by Month")
+
+        error_fig = px.bar(
+            prediction_data,
+            x="month",
+            y="absolute_error",
+            title="Absolute Prediction Error",
+            labels={
+                "absolute_error": "Absolute Error",
+                "month": "Month"
+            }
+        )
+
+        st.plotly_chart(error_fig, use_container_width=True)
+
+    else:
+        st.warning("Prediction results not found.")
+
+    # Model evaluation
+    st.divider()
+
+    st.subheader("Machine Learning Model Evaluation")
+
+    if not model_evaluation.empty:
+
+        st.dataframe(
+            model_evaluation,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # MAE
+        if "MAE" in model_evaluation.columns:
+
+            fig = px.bar(
+                model_evaluation,
+                x="Model",
+                y="MAE",
+                color="Model",
+                title="Model Comparison - MAE"
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        # RMSE
+        if "RMSE" in model_evaluation.columns:
+
+            fig = px.bar(
+                model_evaluation,
+                x="Model",
+                y="RMSE",
+                color="Model",
+                title="Model Comparison - RMSE"
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        # R2
+        if "R2 Score" in model_evaluation.columns:
+
+            fig = px.bar(
+                model_evaluation,
+                x="Model",
+                y="R2 Score",
+                color="Model",
+                title="Model Comparison - R² Score"
+            )
+
+            st.plotly_chart(fig, use_container_width=True)
+
+        st.info(
+            "The Random Forest model achieved lower MAE and RMSE "
+            "than the tested baseline models. However, its negative "
+            "test-set R² indicates limited predictive performance. "
+            "Interpret predictions with caution."
+        )
+
+    else:
+        st.warning("Model evaluation file not found.")
+
+
+# ============================================================
+# 9. FOOTER
+# ============================================================
+
+st.sidebar.divider()
+
+st.sidebar.caption(
+    "Healthcare Claims & Utilization Analytics"
+)
+
+st.sidebar.caption(
+    "Powered by Python, Streamlit and Machine Learning"
+)
