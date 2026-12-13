@@ -18,9 +18,9 @@ The results come together in an interactive Streamlit dashboard.
 
 | Module | Owner | Scope | Notebook |
 |---|---|---|---|
-| 1. Preprocessing, EDA and patient clustering | Member 1 | Data cleaning, utilisation and cost EDA, patient-level features, K-Means / DBSCAN / Hierarchical clustering | `notebooks/preprocessing_eda_clustering.ipynb` |
-| 2. Claims analysis and anomaly detection | Member 2 | Claim-level features, Isolation Forest, duplicate-claim rule, LOF comparison, planted-anomaly testing | `notebooks/claims_analysis.ipynb` |
-| 3. Predictive analytics and dashboard | Member 3 | Monthly expenditure aggregation, Linear Regression / Random Forest forecasting, Streamlit dashboard | `notebooks/prediction.ipynb`, `dashboard/` |
+| 1. Preprocessing, EDA and patient clustering | Mugdha| Data cleaning, utilisation and cost EDA, patient-level features, K-Means / DBSCAN / Hierarchical clustering | `notebooks/preprocessing_eda_clustering.ipynb` |
+| 2. Claims analysis and anomaly detection | Haripriya | Claim-level features, Isolation Forest, duplicate-claim rule, LOF comparison, planted-anomaly testing | `notebooks/claims_analysis.ipynb` |
+| 3. Predictive analytics and dashboard | Medhana | Monthly expenditure aggregation, Linear Regression / Random Forest forecasting, Streamlit dashboard | `notebooks/prediction.ipynb`, `dashboard/` |
 
 ---
 
