@@ -41,6 +41,9 @@ cluster_metrics = load_data("cluster_metrics.csv")
 claims_anomalies = load_data("claims_anomalies.csv")
 anomaly_report = load_data("anomaly_report.csv")
 
+anomaly_by_segment = load_data("anomaly_by_segment.csv")
+anomaly_sensitivity = load_data("anomaly_sensitivity.csv")
+
 predictions = load_data("predictions.csv")
 model_evaluation = load_data("model_evaluation.csv")
 
@@ -673,7 +676,76 @@ elif page == "Claims Anomalies":
     else:
         st.warning("Detailed anomaly report not found.")
 
+    
+    # ---------- Flagged claims by patient segment ----------
+    st.divider()
+    st.subheader("Flagged Claims by Patient Segment")
 
+    if not anomaly_by_segment.empty:
+        seg = anomaly_by_segment.copy()
+        seg["Segment"] = seg["cluster"].apply(
+            lambda c: "Not clustered" if c == -1 else f"Segment {c}"
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            fig = px.bar(
+                seg, x="Segment", y="flag_rate_%", text="flag_rate_%",
+                hover_data=["segment"],
+                title="Share of Claims Flagged (%)"
+            )
+            st.plotly_chart(fig, use_container_width=True)
+
+        with col2:
+            fig = px.bar(
+                seg, x="Segment", y="flagged_cost",
+                hover_data=["segment"],
+                title="Total Cost of Flagged Claims"
+            )
+            st.plotly_chart(fig, use_container_width=True)
+
+        st.dataframe(
+            seg[["Segment", "segment", "claims", "flagged", "flag_rate_%",
+                 "share_of_all_flags_%", "flagged_cost",
+                 "flagged_cost_%_of_segment"]],
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            "Flags are spread evenly across the three active segments (about 3%), "
+            "but the high-cost segment holds most of the flagged cost. "
+            "Claims from patients without a segment are shown as 'Not clustered'."
+        )
+    else:
+        st.info("Segment breakdown not found (outputs/anomaly_by_segment.csv).")
+
+    # ---------- Detection sensitivity ----------
+    st.divider()
+    st.subheader("How Well Does the Model Detect Overcharges?")
+
+    if not anomaly_sensitivity.empty:
+        sens = anomaly_sensitivity.copy()
+        sens["Contamination"] = (sens["contamination"] * 100).round().astype(int).astype(str) + "%"
+
+        fig = px.line(
+            sens, x="inflation", y="detection_rate_%",
+            color="Contamination", markers=True,
+            title="Share of Planted Inflated Claims Caught (%)",
+            labels={"inflation": "Inflation factor (1 = unchanged)",
+                    "detection_rate_%": "Detection rate (%)"}
+        )
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.caption(
+            "200 real claims were inflated in place and Isolation Forest was run at "
+            "three settings. At the chosen 2% setting, large overcharges (5x and above) "
+            "are caught about 92-96% of the time, but small ones (2x or less) are mostly "
+            "missed. Higher contamination catches more but flags more normal claims."
+        )
+    else:
+        st.info("Sensitivity results not found (outputs/anomaly_sensitivity.csv).")
 # ============================================================
 # 8. EXPENDITURE PREDICTION
 # ============================================================
