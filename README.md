@@ -141,7 +141,7 @@ Each module writes one agreed file to `outputs/`. The dashboard reads only these
 ### Module 2: Anomaly detection
 - **Claim-level features:** claim cost (log), number of line items, price ratio vs the median price for the same procedure, and repeats of the same procedure for the same patient on the same date.
 - **Isolation Forest** (2% contamination), plus a **rule-based duplicate check**, because the model alone caught only 26% of planted duplicates.
-- **Tested with planted anomalies:** all 200 claims inflated 10× were caught.
+- **Tested with planted anomalies:** claims inflated in place were caught about 95% of the time at 5×–10× and 50% at 3×, with most 2× increases missed (see outputs/anomaly_sensitivity.csv).
 - **Compared with Local Outlier Factor (LOF):** Isolation Forest performed better.
 - **Result:** 3,486 of 117,889 claims (~3%) flagged for review, with reasons in `anomaly_report.csv`.
 
