@@ -1,0 +1,6 @@
+cluster,segment,claims,flagged,total_cost,flagged_cost,flag_rate_%,share_of_all_flags_%,flagged_cost_%_of_segment
+-1,Not clustered,24195,666,34313954.94,3753065.93,2.8,19.1,10.9
+0,"0: Low cost – few conditions, few procedures",5750,18,5849864.05,118239.7,0.3,0.5,2.0
+1,"1: Moderate cost – older, many chronic conditions",47017,1570,48671628.48,7576278.33,3.3,45.0,15.6
+2,"2: Moderate cost – hospital stays, many procedures",6537,216,12977914.98,1736873.2,3.3,6.2,13.4
+3,"3: High cost – frequent visits, many procedures",34390,1016,105088012.33,18551626.21,3.0,29.1,17.7
