@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -46,6 +45,11 @@ anomaly_sensitivity = load_data("anomaly_sensitivity.csv")
 
 predictions = load_data("predictions.csv")
 model_evaluation = load_data("model_evaluation.csv")
+claim_count_predictions = load_data("claim_count_predictions.csv")
+claim_count_model_evaluation = load_data("claim_count_model_evaluation.csv")
+forecast_window_evaluation = load_data("forecast_window_evaluation.csv")
+claim_count_window_evaluation = load_data("claim_count_window_evaluation.csv")
+monthly_forecasting_data = load_data("monthly_forecasting_data.csv")
 
 
 # ============================================================
@@ -76,7 +80,7 @@ page = st.sidebar.radio(
         "Overview",
         "Patient Clustering",
         "Claims Anomalies",
-        "Expenditure Prediction"
+        "Forecasting & Prediction"
     ]
 )
 
@@ -174,7 +178,7 @@ if page == "Overview":
         )
 
     with c2:
-        st.markdown("### 🔍 Claims Anomaly Detection")
+        st.markdown("### 🔎 Claims Anomaly Detection")
         st.write(
             "Identifies unusual claims using Isolation Forest "
             "and duplicate detection."
@@ -424,7 +428,7 @@ elif page == "Patient Clustering":
 
 elif page == "Claims Anomalies":
 
-    st.header("🔍 Claims Anomaly Detection")
+    st.header("🔎 Claims Anomaly Detection")
 
     if not claims_anomalies.empty:
 
@@ -750,7 +754,7 @@ elif page == "Claims Anomalies":
 # 8. EXPENDITURE PREDICTION
 # ============================================================
 
-elif page == "Expenditure Prediction":
+elif page == "Forecasting & Prediction":
 
     st.header("📈 Healthcare Expenditure Prediction")
 
@@ -926,6 +930,193 @@ elif page == "Expenditure Prediction":
 
     else:
         st.warning("Model evaluation file not found.")
+
+    # Full historical monthly series (context for the test-period forecasts)
+    if not monthly_forecasting_data.empty:
+        history = monthly_forecasting_data.copy()
+        if "month" in history.columns:
+            history["month"] = pd.to_datetime(history["month"], errors="coerce")
+            history = history.dropna(subset=["month"]).sort_values("month")
+            st.divider()
+            st.subheader("Historical Monthly Utilization and Expenditure")
+            history_tabs = st.tabs(["Expenditure", "Claim Volume"])
+            with history_tabs[0]:
+                if "actual_expenditure" in history.columns:
+                    hist_fig = px.line(
+                        history, x="month", y="actual_expenditure", markers=False,
+                        title="Historical Monthly Billed Expenditure",
+                        labels={"month": "Month", "actual_expenditure": "Expenditure"}
+                    )
+                    st.plotly_chart(hist_fig, use_container_width=True)
+            with history_tabs[1]:
+                if "total_claims" in history.columns:
+                    hist_claim_fig = px.line(
+                        history, x="month", y="total_claims", markers=False,
+                        title="Historical Monthly Claim Volume",
+                        labels={"month": "Month", "total_claims": "Number of claims"}
+                    )
+                    st.plotly_chart(hist_claim_fig, use_container_width=True)
+
+    # ------------------------------------------------------------
+    # Claim-count forecasting
+    # ------------------------------------------------------------
+    st.divider()
+    st.header("Monthly Claim-Count Forecasting")
+    st.caption(
+        "This section forecasts the number of claims per month. "
+        "It is evaluated separately from expenditure forecasting."
+    )
+
+    if not claim_count_predictions.empty:
+        claim_data = claim_count_predictions.copy()
+        claim_data["month"] = pd.to_datetime(claim_data["month"], errors="coerce")
+        claim_data = claim_data.dropna(subset=["month"]).sort_values("month")
+
+        claim_actual_col = "actual_claims"
+        claim_model_cols = [
+            col for col in claim_data.columns
+            if col not in ["month", claim_actual_col]
+        ]
+
+        if claim_actual_col in claim_data.columns and claim_model_cols:
+            selected_claim_models = st.multiselect(
+                "Select claim-count forecast models to display",
+                options=claim_model_cols,
+                default=[c for c in ["linear_regression", "naive_forecast"] if c in claim_model_cols]
+                    or claim_model_cols[:2],
+                key="claim_count_models"
+            )
+            chart_cols = [claim_actual_col] + selected_claim_models
+            claim_chart = px.line(
+                claim_data,
+                x="month",
+                y=chart_cols,
+                markers=True,
+                title="Actual vs Predicted Monthly Claim Count",
+                labels={"value": "Number of claims", "month": "Month", "variable": "Series"}
+            )
+            claim_chart.update_layout(legend_title="Series", xaxis_title="Month", yaxis_title="Claims")
+            st.plotly_chart(claim_chart, use_container_width=True)
+
+            if selected_claim_models:
+                chosen_model = st.selectbox(
+                    "Choose a model for the claim-count error view",
+                    selected_claim_models,
+                    key="claim_count_error_model"
+                )
+                claim_data["absolute_error"] = (
+                    claim_data[claim_actual_col] - claim_data[chosen_model]
+                ).abs()
+                k1, k2, k3 = st.columns(3)
+                k1.metric("Mean Absolute Error", f"{claim_data['absolute_error'].mean():,.2f} claims")
+                k2.metric("Average Actual Claims", f"{claim_data[claim_actual_col].mean():,.1f}")
+                k3.metric("Months Evaluated", f"{len(claim_data):,}")
+
+                claim_error_fig = px.bar(
+                    claim_data,
+                    x="month",
+                    y="absolute_error",
+                    title=f"Monthly Absolute Error — {chosen_model.replace('_', ' ').title()}",
+                    labels={"absolute_error": "Absolute error (claims)", "month": "Month"}
+                )
+                st.plotly_chart(claim_error_fig, use_container_width=True)
+
+            claim_table = claim_data.copy()
+            claim_table["month"] = claim_table["month"].dt.strftime("%Y-%m")
+            st.subheader("Claim-Count Prediction Results")
+            st.dataframe(claim_table, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download Claim-Count Predictions",
+                data=claim_table.to_csv(index=False).encode("utf-8"),
+                file_name="claim_count_predictions.csv",
+                mime="text/csv"
+            )
+        else:
+            st.warning("Claim-count predictions must contain 'month', 'actual_claims', and at least one forecast column.")
+    else:
+        st.info("Claim-count predictions not found. Add outputs/claim_count_predictions.csv to enable this section.")
+
+    # Claim-count model evaluation
+    st.subheader("Claim-Count Model Evaluation")
+    if not claim_count_model_evaluation.empty:
+        st.dataframe(claim_count_model_evaluation, use_container_width=True, hide_index=True)
+        metric_choice = st.selectbox(
+            "Compare claim-count models by",
+            ["MAE", "RMSE", "R2 Score"],
+            key="claim_count_metric"
+        )
+        if metric_choice in claim_count_model_evaluation.columns and "Model" in claim_count_model_evaluation.columns:
+            metric_fig = px.bar(
+                claim_count_model_evaluation,
+                x="Model",
+                y=metric_choice,
+                color="Model",
+                title=f"Claim-Count Model Comparison — {metric_choice}"
+            )
+            st.plotly_chart(metric_fig, use_container_width=True)
+        if {"Model", "R2 Score"}.issubset(claim_count_model_evaluation.columns):
+            best_row = claim_count_model_evaluation.sort_values("MAE").iloc[0] if "MAE" in claim_count_model_evaluation.columns else None
+            if best_row is not None:
+                st.info(
+                    f"By MAE, {best_row['Model']} is the strongest claim-count model "
+                    f"in the reported evaluation (MAE: {best_row['MAE']:.2f} claims; "
+                    f"R²: {best_row['R2 Score']:.2f}). This is a moderate result, "
+                    "not a guarantee of accurate future predictions."
+                )
+    else:
+        st.info("Claim-count model evaluation not found.")
+
+    # Evaluation across different held-out windows
+    st.divider()
+    st.header("Forecast Evaluation Across Test Windows")
+    st.caption(
+        "These tables compare model performance over 12-, 24-, 36-, and 46-month "
+        "test windows. Lower MAE/RMSE is better; higher R² is better."
+    )
+
+    eval_tabs = st.tabs(["Expenditure", "Claim Count"])
+    window_sources = [forecast_window_evaluation, claim_count_window_evaluation]
+    for tab, window_df, target_label in zip(
+        eval_tabs, window_sources, ["Expenditure", "Claim Count"]
+    ):
+        with tab:
+            if not window_df.empty:
+                required = {"Model", "Test Months", "MAE", "RMSE", "R2 Score"}
+                if required.issubset(window_df.columns):
+                    st.dataframe(
+                        window_df.sort_values(["Test Months", "MAE"]),
+                        use_container_width=True,
+                        hide_index=True
+                    )
+                    window_metric = st.selectbox(
+                        f"Metric for {target_label.lower()} window comparison",
+                        ["MAE", "RMSE", "R2 Score"],
+                        key=f"{target_label.lower().replace(' ', '_')}_window_metric"
+                    )
+                    window_fig = px.line(
+                        window_df,
+                        x="Test Months",
+                        y=window_metric,
+                        color="Model",
+                        markers=True,
+                        title=f"{target_label} Models Across Test Windows — {window_metric}",
+                        labels={"Test Months": "Held-out test window (months)"}
+                    )
+                    st.plotly_chart(window_fig, use_container_width=True)
+                else:
+                    st.warning(f"{target_label} window evaluation file is missing expected columns: {sorted(required)}")
+            else:
+                st.info(f"{target_label} window evaluation not found.")
+
+    st.info(
+        "Interpretation: the expenditure model's negative R² over the full 46-month "
+        "test window indicates that its predictions do not explain the variation in "
+        "monthly expenditure well. Claim-count forecasting performs better in the "
+        "reported 46-month evaluation, but its R² is still moderate. The window results "
+        "also show that model performance changes with the evaluation period. "
+        "These are one-step-ahead walk-forward evaluations using observed prior months, "
+        "not a fixed-origin forecast many months into the future."
+    )
 
 
 # ============================================================

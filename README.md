@@ -6,7 +6,7 @@ This project analyses synthetic healthcare data to answer three questions:
 
 1. **Who are our patients, and which groups drive cost?** Patient segmentation (clustering)
 2. **Which claims look unusual and should be reviewed?** Anomaly detection
-3. **How much will we spend in the coming months?** Expenditure forecasting
+3. **How do healthcare expenditure and claim volumes change over time?** Forecasting and predictive analytics
 
 The results come together in an interactive Streamlit dashboard.
 
@@ -18,15 +18,15 @@ The results come together in an interactive Streamlit dashboard.
 
 | Module | Owner | Scope | Notebook |
 |---|---|---|---|
-| 1. Preprocessing, EDA and patient clustering | Mugdha| Data cleaning, utilisation and cost EDA, patient-level features, K-Means / DBSCAN / Hierarchical clustering | `notebooks/preprocessing_eda_clustering.ipynb` |
+| 1. Preprocessing, EDA and patient clustering | Mugdha | Data cleaning, utilisation and cost EDA, patient-level features, K-Means / DBSCAN / Hierarchical clustering | `notebooks/preprocessing_eda_clustering.ipynb` |
 | 2. Claims analysis and anomaly detection | Haripriya | Claim-level features, Isolation Forest, duplicate-claim rule, LOF comparison, planted-anomaly testing | `notebooks/claims_analysis.ipynb` |
-| 3. Predictive analytics and dashboard | Medhana | Monthly expenditure aggregation, Linear Regression / Random Forest forecasting, Streamlit dashboard | `notebooks/prediction.ipynb`, `dashboard/` |
+| 3. Forecasting and dashboard | Medhana | Monthly expenditure and claim-count forecasting, model evaluation, error analysis and Streamlit dashboard integration | `notebooks/prediction.ipynb`, `dashboard/` |
 
 ---
 
 ## Repository structure
 
-```
+```text
 healthcare-claims-utilization-analytics/
 ├── data/
 │   ├── raw/                 # Synthea CSVs go here (not committed)
@@ -39,7 +39,7 @@ healthcare-claims-utilization-analytics/
 │   └── figures/             # charts for the report and slides
 ├── dashboard/
 │   ├── app.py               # Streamlit entry point
-│   └── components/          # overview, clustering, anomalies, predictions pages
+│   └── components/          # dashboard components
 ├── clustering/  anomaly/  prediction/   # module notes
 ├── requirements.txt
 └── README.md
@@ -50,11 +50,13 @@ healthcare-claims-utilization-analytics/
 ## Getting started
 
 ### 1. Install dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
 ### 2. Get the dataset
+
 1. Go to <https://synthea.mitre.org/downloads>.
 2. Download **"1K Sample Synthetic Patient Records, CSV"** (~9 MB zip).
 3. Extract the CSV files into `data/raw/` so that `data/raw/patients.csv` exists.
@@ -68,30 +70,48 @@ The dataset is not committed to the repo (see `.gitignore`), so everyone downloa
 | `claims.csv`, `claims_transactions.csv` | Modules 1, 2 and 3 |
 
 ### 3. Run the notebooks
+
 Run them from the `notebooks/` folder, in this order:
 
-1. `preprocessing_eda_clustering.ipynb` → `outputs/patient_clusters.csv`
-2. `claims_analysis.ipynb` → `outputs/claims_anomalies.csv`
-3. `prediction.ipynb` → `outputs/predictions.csv`
+1. `preprocessing_eda_clustering.ipynb` → patient clustering outputs
+2. `claims_analysis.ipynb` → claim anomaly outputs
+3. `prediction.ipynb` → expenditure and claim-count forecasting outputs
+
+The notebooks generate the CSV files used by the dashboard. Keep the generated outputs in the repository's `outputs/` folder.
 
 ### 4. Launch the dashboard
+
+From the repository root:
+
 ```bash
 streamlit run dashboard/app.py
 ```
+
+The dashboard includes:
+- Overview
+- Patient Clustering
+- Claims Anomalies
+- Forecasting & Prediction
 
 ---
 
 ## Output contract
 
-Each module writes one agreed file to `outputs/`. The dashboard reads only these files, so the modules stay independent.
+Each module writes agreed output files to `outputs/`. The dashboard reads these files, allowing the modules to remain independent.
 
-| File | Columns | Notes |
+### Main output files
+
+| File | Module | Columns / contents |
 |---|---|---|
-| `patient_clusters.csv` | `PATIENT`, `cluster` | Values `0`–`3`, numbered by cost: `0` = lowest, `3` = highest-cost segment. `-1` = patient died before the analysis window, so not clustered (143 patients). |
-| `claims_anomalies.csv` | `CLAIM_ID`, `anomaly_score`, `anomaly_label` | `anomaly_label`: `1` = flagged for review, `0` = normal. Filter on the label, not the score. |
-| `predictions.csv` | `month`, `actual_expenditure`, `predicted_expenditure` | `month` in `YYYY-MM` format |
+| `patient_clusters.csv` | 1 | `PATIENT`, `cluster`; values `0`–`3`, numbered by cost; `-1` indicates patients not clustered |
+| `claims_anomalies.csv` | 2 | `CLAIM_ID`, `anomaly_score`, `anomaly_label` |
+| `predictions.csv` | 3 | `month`, `actual_expenditure`, `predicted_expenditure` |
+| `claim_count_predictions.csv` | 3 | `month`, `actual_claims`, and forecasts from the evaluated models |
+| `model_evaluation.csv` | 3 | Expenditure forecasting model evaluation: MAE, RMSE and R² |
+| `claim_count_model_evaluation.csv` | 3 | Claim-count forecasting model evaluation: MAE, RMSE and R² |
+| `monthly_forecasting_data.csv` | 3 | Monthly expenditure, claim counts and transaction counts |
 
-**Supporting files**
+### Supporting files
 
 | File | Module | Contents |
 |---|---|---|
@@ -99,7 +119,10 @@ Each module writes one agreed file to `outputs/`. The dashboard reads only these
 | `cluster_profiles.csv` | 1 | One row per segment: name, size, share of members, share of spend, typical profile |
 | `cluster_metrics.csv` | 1 | Silhouette, Davies-Bouldin and Calinski-Harabasz scores for each clustering method |
 | `anomaly_report.csv` | 2 | Flagged claims with the reason for each flag |
-| `model_evaluation.csv` | 3 | MAE, RMSE and R² for each forecasting model |
+| `anomaly_by_segment.csv` | 2 | Anomaly breakdown by patient segment |
+| `anomaly_sensitivity.csv` | 2 | Detection sensitivity for planted claim anomalies |
+| `forecast_window_evaluation.csv` | 3 | Expenditure model performance across different test windows |
+| `claim_count_window_evaluation.csv` | 3 | Claim-count model performance across different test windows |
 
 **Join keys:** `PATIENT` (Synthea patient `Id`, = `PATIENTID` in the claims files) and `CLAIM_ID` (= `CLAIMID` in `claims_transactions.csv`).
 
@@ -113,12 +136,15 @@ Each module writes one agreed file to `outputs/`. The dashboard reads only these
 | **Analysis window** (Module 1) | The last 5 years before the latest encounter date in the data |
 | **Per-year rates** | Counts and costs divided by each patient's years alive inside the window, so newborns and recent deaths are comparable |
 | **Flagged claim** | A claim to **review**, not confirmed fraud |
+| **Monthly expenditure** (Module 3) | Sum of transaction `AMOUNT` for `CHARGE` records grouped by month |
+| **Monthly claim count** (Module 3) | Number of claims recorded in each month |
 
 ---
 
 ## Methods
 
 ### Module 1: Patient clustering
+
 - **Cleaning:** duplicates and orphan records removed, dates parsed, negative costs treated as missing, personal identifiers dropped. Every step is recorded in a cleaning log.
 - **EDA:** demographics, yearly utilisation and cost trends, encounter-class mix, use by age group, top diagnoses, cost concentration.
 - **Features:** annual cost, encounters per year, ER/urgent-care visits per year, inpatient days per year, active conditions, medications, procedures per year, coverage ratio, age. Skewed features are log-transformed and standardised.
@@ -128,7 +154,7 @@ Each module writes one agreed file to `outputs/`. The dashboard reads only these
 **Results**
 
 | Segment | Members | Share of members | Share of spend | Profile |
-|---|---|---|---|---|
+|---|---:|---:|---:|---|
 | 0 – Low cost | 279 | 27% | 3% | Mostly children; few conditions or procedures |
 | 1 – Moderate cost, chronic | 517 | 51% | 18% | Older (median age 54); many chronic conditions and medications |
 | 2 – Hospital stays | 43 | 4% | 9% | Older; most chronic conditions; high inpatient days; 14% died in the period |
@@ -139,16 +165,104 @@ Each module writes one agreed file to `outputs/`. The dashboard reads only these
 - **The outliers agree with the segments:** all 39 DBSCAN outliers fall in segments 2 and 3, the two highest-cost groups.
 
 ### Module 2: Anomaly detection
+
 - **Claim-level features:** claim cost (log), number of line items, price ratio vs the median price for the same procedure, and repeats of the same procedure for the same patient on the same date.
 - **Isolation Forest** (2% contamination), plus a **rule-based duplicate check**, because the model alone caught only 26% of planted duplicates.
-- **Tested with planted anomalies:** claims inflated in place were caught about 95% of the time at 5×–10× and 50% at 3×, with most 2× increases missed (see outputs/anomaly_sensitivity.csv).
+- **Tested with planted anomalies:** claims inflated in place were caught about 95% of the time at 5×–10× and 50% at 3×, with most 2× increases missed (see `outputs/anomaly_sensitivity.csv`).
 - **Compared with Local Outlier Factor (LOF):** Isolation Forest performed better.
 - **Result:** 3,486 of 117,889 claims (~3%) flagged for review, with reasons in `anomaly_report.csv`.
 
 ### Module 3: Forecasting and dashboard
-- Claims aggregated by month.
-- Linear Regression and Random Forest compared against a naive (last-value) baseline using MAE, RMSE and R².
-- Streamlit dashboard with overview, patient segments, flagged claims and forecast pages.
+
+#### 1. Data preparation and aggregation
+
+- Used Synthea claims transaction data to construct monthly time-series datasets.
+- Filtered transactions to `TYPE == "CHARGE"` when calculating expenditure, avoiding double-counting payments and transfers.
+- Aggregated monthly expenditure and claim volumes.
+- Engineered time-series features including year, month, lag values and rolling averages.
+- Prepared separate prediction targets for monthly expenditure and monthly claim count.
+
+#### 2. Models evaluated
+
+Five forecasting approaches were compared:
+
+| Model | Description |
+|---|---|
+| Linear Regression | Uses time-series features and historical values to estimate the target |
+| Random Forest | Captures nonlinear relationships using an ensemble of decision trees |
+| Naive Forecast | Uses the previous month's actual value as the forecast |
+| Seasonal Naive | Uses the value from the corresponding month in the previous year |
+| Mean Baseline | Predicts using the mean of the training target |
+
+#### 3. Evaluation methodology
+
+- Used a chronological train-test split to preserve time order and avoid random shuffling.
+- The feature-engineered expenditure dataset contained 227 observations: 181 training observations and 46 test observations.
+- The main test period covered February 2018 to November 2021.
+- Evaluated forecasts using **walk-forward one-step-ahead evaluation**: each test prediction uses the actual observations available up to that month.
+- Compared performance across 12-, 24-, 36- and 46-month test windows.
+- Used three evaluation metrics:
+  - **MAE (Mean Absolute Error):** average absolute difference between actual and predicted values.
+  - **RMSE (Root Mean Squared Error):** penalises larger prediction errors more heavily.
+  - **R² (Coefficient of Determination):** measures how much variation is explained by the model. A negative R² indicates performance worse than predicting the test-set mean.
+
+#### 4. Main evaluation results
+
+**Monthly expenditure forecasting — 46-month test window**
+
+| Model | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| Random Forest | 154,105.83 | 198,861.48 | -0.072 |
+| Linear Regression | 156,977.97 | 209,479.92 | -0.190 |
+| Naive Forecast | 177,419.35 | 253,023.34 | -0.735 |
+| Seasonal Naive | 187,442.60 | 244,408.12 | -0.619 |
+
+Random Forest achieved the lowest MAE and RMSE among these models over the full test window. However, its negative R² indicates that it does not explain the variation in monthly expenditure well.
+
+**Monthly claim-count forecasting — 46-month test window**
+
+| Model | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| Linear Regression | 51.55 | 71.31 | 0.393 |
+| Naive Forecast | 56.91 | 75.92 | 0.312 |
+| Seasonal Naive | 60.06 | 87.37 | 0.090 |
+| Random Forest | 69.76 | 94.84 | -0.070 |
+
+Linear Regression performed best for claim-count forecasting over the full test window, with an MAE of approximately 52 claims and an R² of 0.393. This indicates more promising, though still moderate, predictive performance compared with expenditure forecasting.
+
+#### 5. Evaluation across different test windows
+
+The best model by MAE varied depending on the test-window length.
+
+| Test window | Best expenditure model | Best claim-count model |
+|---|---|---|
+| 12 months | Seasonal Naive | Naive Forecast |
+| 24 months | Random Forest | Naive Forecast |
+| 36 months | Linear Regression | Linear Regression |
+| 46 months | Random Forest | Linear Regression |
+
+This comparison helps assess whether model performance remains consistent across different evaluation periods rather than relying on a single train-test split.
+
+#### 6. Key findings and interpretation
+
+- Monthly claim counts were more predictable than monthly expenditure in this dataset.
+- Linear Regression provided the strongest claim-count result over the 46-month test window.
+- Random Forest achieved the lowest expenditure errors over the full 46-month window, but its negative R² shows that expenditure predictions remain weak.
+- Forecast performance varied across test windows, highlighting the importance of evaluating models over multiple periods.
+- The forecasting results should be treated as exploratory because the dataset is synthetic and may not reproduce real-world healthcare billing patterns.
+
+#### 7. Dashboard integration
+
+The Streamlit dashboard brings together all three analytical modules and provides:
+
+- An overall project overview.
+- Patient segment distribution and cost breakdown.
+- Claims flagged for anomaly review.
+- Anomaly breakdown by patient segment and sensitivity analysis.
+- Monthly expenditure trends and expenditure forecasts.
+- Monthly claim-count forecasts and model comparisons.
+- Forecast evaluation metrics and comparisons across test windows.
+- Downloadable prediction results.
 
 ---
 
@@ -164,6 +278,8 @@ Python · pandas · NumPy · scikit-learn · SciPy · Matplotlib · Seaborn · P
 2. **Hospital-stay patients.** Segment 2 is small but expensive per person. Discharge follow-up, chronic-disease programmes and early palliative-care planning can reduce repeat admissions.
 3. **Rising-risk monitoring.** Segment 1 (half of all members, many chronic conditions) is where future high-cost members will come from, so it's worth tracking.
 4. **Review flagged claims.** Prioritise flagged claims from high-cost patients, and cross-check them against the DBSCAN outliers.
+5. **Monitor claim volumes.** The claim-count forecasting results can help with preliminary planning of healthcare service demand, subject to further validation.
+6. **Treat expenditure forecasts cautiously.** The current expenditure models have limited predictive performance and should not be used alone for financial or operational decisions.
 
 ---
 
@@ -172,3 +288,6 @@ Python · pandas · NumPy · scikit-learn · SciPy · Matplotlib · Seaborn · P
 - **Synthetic data:** Synthea simulates realistic patterns but not real billing behaviour, so the anomalies are statistical outliers, not known fraud.
 - **No ground-truth labels:** the anomaly detection was checked by planting fake anomalies, not against confirmed cases.
 - **Small sample:** about 1,000 patients limits how finely the clusters can be split and how much history the forecasting models have to learn from.
+- **Limited forecasting performance:** expenditure forecasting produced negative R² over the 46-month test period, indicating weak explanatory performance. Claim-count forecasting performed better, but its R² of approximately 0.39 still leaves substantial variation unexplained.
+- **Walk-forward evaluation:** test predictions use actual observations from earlier test months. The results therefore represent one-step-ahead forecasting, not a fixed-origin forecast of all future months.
+- **Synthetic time patterns:** trends and seasonality in generated data may differ from real healthcare utilisation and expenditure patterns. Forecasts require validation on real-world data before operational use.
