@@ -19,6 +19,8 @@ st.set_page_config(
 # ============================================================
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+import sys
+sys.path.insert(0, str(BASE_DIR))
 OUTPUT_DIR = BASE_DIR / "outputs"
 
 
@@ -80,7 +82,8 @@ page = st.sidebar.radio(
         "Overview",
         "Patient Clustering",
         "Claims Anomalies",
-        "Forecasting & Prediction"
+        "Forecasting & Prediction",
+        "Claims Copilot"
     ]
 )
 
@@ -1117,7 +1120,9 @@ elif page == "Forecasting & Prediction":
         "These are one-step-ahead walk-forward evaluations using observed prior months, "
         "not a fixed-origin forecast many months into the future."
     )
-
+elif page == "Claims Copilot":
+    from agent.copilot_page import render
+    render()
 
 # ============================================================
 # 9. FOOTER
