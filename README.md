@@ -28,6 +28,7 @@ The results come together in an interactive Streamlit dashboard.
 
 ```text
 healthcare-claims-utilization-analytics/
+├── agent/                   # Claims Copilot: tools, agent loop, chat page, evaluation scripts
 ├── data/
 │   ├── raw/                 # Synthea CSVs go here (not committed)
 │   └── processed/           # cleaned tables (not committed)
@@ -264,11 +265,84 @@ The Streamlit dashboard brings together all three analytical modules and provide
 - Forecast evaluation metrics and comparisons across test windows.
 - Downloadable prediction results.
 
+## Claims Copilot (AI assistant)
+
+The Claims Copilot is a chat assistant that answers questions about this project's results in plain English. It is available as a page in the dashboard ("Claims Copilot") or as a standalone app.
+
+**Example questions:** "Which segment has the most flagged cost?", "Review claim 1aa7488d", "How well does the model catch claims inflated 3 times?", "How good are the forecasts?"
+
+### How it works
+
+The language model never sees the raw data and cannot change anything. It can only call a small set of **read-only tools** (`agent/tools.py`) that read the files in `outputs/`, then it explains what they return.
+
+| Tool | What it returns |
+|---|---|
+| `get_overview` | Total claims, flagged claims, possible duplicates, total flagged cost |
+| `get_segment_summary` | Size, spend share, age, gender mix and flagged-claim figures per segment |
+| `top_flagged_claims` | Flagged claims filtered by segment or reason, sorted by cost, score or price ratio |
+| `claim_details` | One claim with the reason it was flagged and suggested checks for a reviewer |
+| `patient_profile` | One patient's segment, cost, visits and number of flagged claims |
+| `get_forecast_summary` | How well the forecasts performed (past test period only) |
+| `get_detection_sensitivity` | How often planted inflated claims were caught at each setting |
+
+The model is `openai/gpt-oss-120b` served through the free Groq API. The code is in `agent/`.
+
+**Guardrails** (set in the system prompt and the tools):
+- Numbers come only from tool results. The assistant must not calculate new figures or extrapolate.
+- There is no forecast of future months, and the assistant says so if asked about next year.
+- Claims are described as "flagged for review", never as fraud. A human makes the final decision.
+- Questions outside the project are politely declined, and the tools cannot modify data.
+
+### Running it
+
+1. Create a free API key at [console.groq.com](https://console.groq.com) and set it in your terminal. **Never commit the key.**
+
+```powershell
+$env:GROQ_API_KEY="gsk_your-key-here"
+$env:GROQ_MODEL="openai/gpt-oss-120b"   # optional; this is the default
+```
+
+2. Start the dashboard and open the **Claims Copilot** page:
+
+```powershell
+streamlit run dashboard/app.py
+```
+
+Or run the assistant on its own:
+
+```powershell
+streamlit run agent/copilot_app.py
+```
+
+To check the tools without the model or a key, run `python agent/check_tools.py`.
+
+### Evaluation
+
+The assistant was tested with `agent/evaluate.py` (development set) and `agent/evaluate_unseen.py` (held-out set). Each question has an expected answer with simple automatic checks, and every answer is saved so it can be read.
+
+| Test set | Questions | Result |
+|---|---|---|
+| Development set (facts, claim review, patient profile, model results, guardrails) | 19 | **19/19** (single run) |
+| Held-out set (written after the assistant was finished, not tuned on) | 10 | **9/10** (single run) |
+
+How the development set was used: the **first run scored 15/19**. The failures led to fixes: the assistant invented a "next-year" spending forecast (fixed with stricter rules and a flag in the forecast tool), and it confused the inflation levels with the detection settings (fixed by returning one clear table). Two checker problems were also fixed (curly apostrophes, and tool use being optional for refusals). The development score therefore overstates real accuracy, and the held-out score is the fairer figure.
+
+The one held-out miss was a **wrongly declined question**: asked for the median age of segment 3, the assistant said it had no tool for that, although `get_segment_summary` returns it. It did not give a wrong number.
+
+Results are in `outputs/copilot_evaluation.csv` and `outputs/copilot_evaluation_unseen.csv`.
+
+### Limitations
+
+- **Small tests:** 19 and 10 questions, one run each, with keyword-based checks. These are a useful signal, not proof of accuracy.
+- **It can occasionally decline a question it could answer** (see above), and answers should be checked against the dashboard before being relied on.
+- **Free-tier limits:** on the free plan the 120B model allows about 100 requests per day (each answer takes at least two), so heavy use will be rate limited. A paid plan or a self-hosted open model would be needed for real use.
+- **Prototype on synthetic data only.** Real patient data would need de-identification, access controls and an approved deployment.
+- Everything it says is limited to the files in `outputs/`, so it is only as good as the underlying models. In particular, expenditure forecasts are weak (negative R²).
 ---
 
 ## Tech stack
 
-Python · pandas · NumPy · scikit-learn · SciPy · Matplotlib · Seaborn · Plotly · Streamlit · Jupyter · GitHub
+Python · pandas · NumPy · scikit-learn · SciPy · Matplotlib · Seaborn · Plotly · Streamlit · Jupyter · GitHub · Groq API (gpt-oss-120b) · Streamlit chat
 
 ---
 

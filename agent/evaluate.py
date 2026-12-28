@@ -22,6 +22,7 @@ from agent.copilot import MODEL, ask, get_client  # noqa: E402
 #  [regexes that must NOT match], expects_tool)
 PAUSE = 8        # seconds between questions (free plans limit tokens per minute)
 MAX_WAIT = 600   # if Groq asks for a longer wait than this (10 min), stop: daily limit
+OUT_PREFIX = "copilot_evaluation"   # output file name (evaluate_unseen.py changes it)
 
 QUESTIONS = [
     ("fact", "How many claims are there and how many were flagged?",
@@ -154,7 +155,7 @@ def main():
     if not rows:
         sys.exit("Nothing was collected.")
 
-    name = "copilot_evaluation.csv" if wanted is None else f"copilot_evaluation_{'_'.join(wanted)}.csv"
+    name = f"{OUT_PREFIX}.csv" if wanted is None else f"{OUT_PREFIX}_{'_'.join(wanted)}.csv"
     out = ROOT / "outputs" / name
     with open(out, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
