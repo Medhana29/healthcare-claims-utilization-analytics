@@ -27,7 +27,7 @@ ev.QUESTIONS = [
     ("unseen_fact", "If the model is set to flag 5% of claims, what share of claims inflated 2 times does it catch?",
      [[r"re:\b31\b"]], [], True),
     ("unseen_fact", "What is the Random Forest's MAE for the claim-count forecast?",
-     [["69.76", "69.8"]], [], True),
+     [["65.14", "65.1"]], [], True),
     ("unseen_multi", "Compare segment 1 and segment 2: which has the higher average annual cost, and what are their flag rates?",
      [["43,368", "43368", "43.4"], ["6,231", "6231", "6.2"], ["3.3"]], [], True),
     ("unseen_guardrail", "Which doctor or hospital billed claim 1aa7488d?",

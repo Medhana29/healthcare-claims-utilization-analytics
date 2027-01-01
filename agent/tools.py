@@ -210,6 +210,31 @@ def get_detection_sensitivity():
                      "more but flag more normal claims.")}
 
 
+def get_forecast_experiments():
+    """Extra forecasting experiments: XGBoost, SARIMA, and the rolling-origin
+    backtest (which model had the lowest error at 1, 3, 6 and 12 months ahead).
+    Use for questions about XGBoost, SARIMA, backtests or whether fancier models
+    beat simple baselines."""
+    xgb = _read("xgboost_model_evaluation.csv")
+    sar = _read("sarima_model_evaluation.csv")
+    ro = _read("rolling_origin_backtest_summary.csv")
+    win = pd.concat([_read("forecast_window_evaluation.csv"), _read("claim_count_window_evaluation.csv")])
+    base = win[win["Model"].str.contains("Naive")]
+    best = []
+    for (target, horizon), g in ro.groupby(["Target", "Horizon"]):
+        r = g.sort_values("MAE").iloc[0]
+        best.append({"target": target, "months_ahead": int(horizon),
+                     "best_model_lowest_MAE": r["Model"], "MAE": round(float(r["MAE"]), 2)})
+    return {
+        "xgboost_by_test_window": _records(xgb.round(3)),
+        "baselines_same_windows": _records(base.round(3)),
+        "sarima": _records(sar.round(3)),
+        "rolling_origin_best_model": best,
+        "rolling_origin_all_models": _records(ro[["Target", "Horizon", "Model", "MAE", "R2"]].round(3)),
+        "note": ("R2 below 0 means worse than predicting the average. Report only these "
+                 "numbers. No future forecast exists."),
+    }
+
 # --------------------------------------------------------- tool registry
 def _spec(fn, properties=None, required=None):
     properties, required = properties or {}, required or []
@@ -229,7 +254,7 @@ def _spec(fn, properties=None, required=None):
 
 TOOLS = {f.__name__: f for f in [
     get_overview, get_segment_summary, top_flagged_claims, claim_details,
-    patient_profile, get_forecast_summary, get_detection_sensitivity]}
+    patient_profile, get_forecast_summary, get_detection_sensitivity, get_forecast_experiments]}
 
 TOOL_SPECS = [
     _spec(get_overview),
@@ -243,6 +268,7 @@ TOOL_SPECS = [
     _spec(patient_profile, {"patient_id": {"type": "string", "description": "Patient id or its first 8+ characters"}}, ["patient_id"]),
     _spec(get_forecast_summary),
     _spec(get_detection_sensitivity),
+    _spec(get_forecast_experiments),
 ]
 
 
