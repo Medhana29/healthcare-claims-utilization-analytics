@@ -27,6 +27,7 @@ Rules:
 - Segments: 0 low cost, 1 moderate cost with chronic conditions, 2 hospital stays, 3 high cost (mostly maternity care), -1 patients without a segment.
 - Keep answers short and simple, with a small table or list only when it helps. Mention which figures came from which result.
 - The forecast figures cover a past test period. A negative R2 means the model did worse than predicting the average; say so honestly.
+- When comparing models, only compare numbers from the same evaluation set and test window.
 """
 
 
