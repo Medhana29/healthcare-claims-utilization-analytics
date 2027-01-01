@@ -5,6 +5,7 @@ import os
 import streamlit as st
 
 from agent.copilot import MODEL, ask, get_client
+from dashboard.components import theme
 
 EXAMPLES = [
     "Give me an overview of the project results",
@@ -27,11 +28,11 @@ def _api_key():
 
 
 def render():
-    st.header("🤖 Claims Copilot")
-    st.caption(
+    theme.page_header(
+        "Claims Copilot",
         "Ask about segments, flagged claims, patients and forecasts. Answers come "
         "from this project's result files. Claims are flagged for review, not "
-        "confirmed fraud. Synthetic data only."
+        "confirmed fraud. Synthetic data only.",
     )
 
     key = _api_key()
@@ -50,7 +51,7 @@ def render():
     st.write("Try one:")
     cols = st.columns(3)
     for i, example in enumerate(EXAMPLES):
-        if cols[i % 3].button(example, key=f"ex_{i}", use_container_width=True):
+        if cols[i % 3].button(example, key=f"ex_{i}", width="stretch"):
             st.session_state.copilot_pending = example
 
     for m in st.session_state.copilot_msgs:

@@ -1,0 +1,36 @@
+[theme]
+base = "light"
+primaryColor = "#1F4D3F"
+backgroundColor = "#F6F1E7"
+secondaryBackgroundColor = "#EDE6D8"
+textColor = "#22201C"
+linkColor = "#1F4D3F"
+borderColor = "#D8CFBE"
+dataframeBorderColor = "#D8CFBE"
+dataframeHeaderBackgroundColor = "#EDE6D8"
+showWidgetBorder = true
+baseRadius = "2px"
+buttonRadius = "2px"
+# Bundled with Streamlit, so they work offline at a live demo:
+# "serif" = Source Serif, "sans-serif" = Source Sans.
+font = "sans-serif"
+headingFont = "serif"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+metricValueFontWeight = 600
+# Alerts in warm paper tones (st.info = missing file, st.warning = Copilot key)
+blueBackgroundColor = "#E9E3D6"
+blueTextColor = "#22201C"
+yellowBackgroundColor = "#F1E4C8"
+yellowTextColor = "#5A4313"
+redBackgroundColor = "#F3DDD3"
+redTextColor = "#7A2E17"
+
+[theme.sidebar]
+backgroundColor = "#1F4D3F"
+secondaryBackgroundColor = "#2A5E4E"
+textColor = "#F3ECDD"
+primaryColor = "#F3ECDD"
+borderColor = "#86A89A"
+
+[client]
+toolbarMode = "minimal"

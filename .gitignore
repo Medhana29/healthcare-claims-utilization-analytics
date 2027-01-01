@@ -24,3 +24,6 @@ venv/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Streamlit secrets (API keys)
+.streamlit/secrets.toml
