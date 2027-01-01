@@ -1,0 +1,13 @@
+Target,Evaluation Set,Model,Test Months,MAE,RMSE,R2 Score
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Linear Regression,12,409442.5701154123,463499.3422838754,-8.556622832794316
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Ridge Regression,12,416723.1016891058,470174.1713298676,-8.833853575151236
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Random Forest,12,168681.562224281,206896.21652031885,-0.904194469807114
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Linear Regression,24,520998.4916408535,600618.9707163079,-23.23400714144728
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Ridge Regression,24,524951.2852497604,607630.0654757117,-23.803082047085276
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Random Forest,24,180099.16686929003,233747.83672229,-2.6704755993399036
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Linear Regression,36,673853.0712139637,750836.252327664,-22.93433779981332
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Ridge Regression,36,675630.0075827636,754822.6689104682,-23.189161743166842
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Random Forest,36,201283.73821740042,268357.00741109584,-2.05743216335627
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Linear Regression,46,847975.6368611397,920235.5665566082,-27.26321989623818
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Ridge Regression,46,841891.877270802,916538.5373936042,-27.03658215524865
+Expenditure,Growth reconstruction; chronological one-step feature evaluation,Growth Random Forest,46,194203.19244944473,253861.20505900186,-1.1508805041154244

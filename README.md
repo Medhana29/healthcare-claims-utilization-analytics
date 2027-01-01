@@ -173,97 +173,24 @@ Each module writes agreed output files to `outputs/`. The dashboard reads these 
 - **Compared with Local Outlier Factor (LOF):** Isolation Forest performed better.
 - **Result:** 3,486 of 117,889 claims (~3%) flagged for review, with reasons in `anomaly_report.csv`.
 
-### Module 3: Forecasting and dashboard
 
-#### 1. Data preparation and aggregation
+### Module 3: Forecasting and Dashboard
 
-- Used Synthea claims transaction data to construct monthly time-series datasets.
-- Filtered transactions to `TYPE == "CHARGE"` when calculating expenditure, avoiding double-counting payments and transfers.
-- Aggregated monthly expenditure and claim volumes.
-- Engineered time-series features including year, month, lag values and rolling averages.
-- Prepared separate prediction targets for monthly expenditure and monthly claim count.
+- Developed monthly expenditure and claim-count forecasting using Synthea healthcare data.
+- Engineered time-series features including lag values, rolling averages, trend and seasonality.
+- Evaluated Linear Regression, Ridge, Random Forest, XGBoost, SARIMA, ETS, Holt-Winters, Naive, Seasonal Naive and log-transformed models.
+- Implemented 12-, 24-, 36- and 46-month evaluation windows and rolling-origin backtesting for 1-, 3-, 6- and 12-month horizons.
+- Compared models using MAE, RMSE and R².
 
-#### 2. Models evaluated
+**Key Results:**
+- Claim-count forecasting: Linear Regression achieved an R² of **0.487** and MAE of **46.64**.
+- Expenditure forecasting: 12-month rolling mean achieved the lowest MAE of approximately **138,656** among the principal models.
+- Rolling-origin backtesting showed that Naive forecasting performed best across the tested horizons.
+- Expenditure forecasting remained challenging due to variations in the synthetic dataset.
 
-Five forecasting approaches were compared:
+**Dashboard Integration:**
+Integrated forecasting results into the Streamlit dashboard, providing actual-versus-predicted comparisons, model evaluation, forecast-window analysis and rolling-origin performance.
 
-| Model | Description |
-|---|---|
-| Linear Regression | Uses time-series features and historical values to estimate the target |
-| Random Forest | Captures nonlinear relationships using an ensemble of decision trees |
-| Naive Forecast | Uses the previous month's actual value as the forecast |
-| Seasonal Naive | Uses the value from the corresponding month in the previous year |
-| Mean Baseline | Predicts using the mean of the training target |
-
-#### 3. Evaluation methodology
-
-- Used a chronological train-test split to preserve time order and avoid random shuffling.
-- The feature-engineered expenditure dataset contained 227 observations: 181 training observations and 46 test observations.
-- The main test period covered February 2018 to November 2021.
-- Evaluated forecasts using **walk-forward one-step-ahead evaluation**: each test prediction uses the actual observations available up to that month.
-- Compared performance across 12-, 24-, 36- and 46-month test windows.
-- Used three evaluation metrics:
-  - **MAE (Mean Absolute Error):** average absolute difference between actual and predicted values.
-  - **RMSE (Root Mean Squared Error):** penalises larger prediction errors more heavily.
-  - **R² (Coefficient of Determination):** measures how much variation is explained by the model. A negative R² indicates performance worse than predicting the test-set mean.
-
-#### 4. Main evaluation results
-
-**Monthly expenditure forecasting — 46-month test window**
-
-| Model | MAE | RMSE | R² |
-|---|---:|---:|---:|
-| Random Forest | 154,105.83 | 198,861.48 | -0.072 |
-| Linear Regression | 156,977.97 | 209,479.92 | -0.190 |
-| Naive Forecast | 177,419.35 | 253,023.34 | -0.735 |
-| Seasonal Naive | 187,442.60 | 244,408.12 | -0.619 |
-
-Random Forest achieved the lowest MAE and RMSE among these models over the full test window. However, its negative R² indicates that it does not explain the variation in monthly expenditure well.
-
-**Monthly claim-count forecasting — 46-month test window**
-
-| Model | MAE | RMSE | R² |
-|---|---:|---:|---:|
-| Linear Regression | 51.55 | 71.31 | 0.393 |
-| Naive Forecast | 56.91 | 75.92 | 0.312 |
-| Seasonal Naive | 60.06 | 87.37 | 0.090 |
-| Random Forest | 69.76 | 94.84 | -0.070 |
-
-Linear Regression performed best for claim-count forecasting over the full test window, with an MAE of approximately 52 claims and an R² of 0.393. This indicates more promising, though still moderate, predictive performance compared with expenditure forecasting.
-
-#### 5. Evaluation across different test windows
-
-The best model by MAE varied depending on the test-window length.
-
-| Test window | Best expenditure model | Best claim-count model |
-|---|---|---|
-| 12 months | Seasonal Naive | Naive Forecast |
-| 24 months | Random Forest | Naive Forecast |
-| 36 months | Linear Regression | Linear Regression |
-| 46 months | Random Forest | Linear Regression |
-
-This comparison helps assess whether model performance remains consistent across different evaluation periods rather than relying on a single train-test split.
-
-#### 6. Key findings and interpretation
-
-- Monthly claim counts were more predictable than monthly expenditure in this dataset.
-- Linear Regression provided the strongest claim-count result over the 46-month test window.
-- Random Forest achieved the lowest expenditure errors over the full 46-month window, but its negative R² shows that expenditure predictions remain weak.
-- Forecast performance varied across test windows, highlighting the importance of evaluating models over multiple periods.
-- The forecasting results should be treated as exploratory because the dataset is synthetic and may not reproduce real-world healthcare billing patterns.
-
-#### 7. Dashboard integration
-
-The Streamlit dashboard brings together all three analytical modules and provides:
-
-- An overall project overview.
-- Patient segment distribution and cost breakdown.
-- Claims flagged for anomaly review.
-- Anomaly breakdown by patient segment and sensitivity analysis.
-- Monthly expenditure trends and expenditure forecasts.
-- Monthly claim-count forecasts and model comparisons.
-- Forecast evaluation metrics and comparisons across test windows.
-- Downloadable prediction results.
 
 ## Claims Copilot (AI assistant)
 

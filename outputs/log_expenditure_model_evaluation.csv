@@ -1,0 +1,17 @@
+Target,Evaluation Set,Model,Test Months,MAE,RMSE,R2 Score
+Expenditure,Complete months,Log Linear Regression,12,259796.8818839804,289322.36236917163,-2.723661606148518
+Expenditure,Complete months,Log Linear Regression + Smearing,12,428953.3628154323,472163.7036035801,-8.91725315009993
+Expenditure,Complete months,Log Random Forest,12,126159.27301896317,155080.3682738627,-0.06984250664114522
+Expenditure,Complete months,Log Random Forest + Smearing,12,139766.9731358002,161646.28101979414,-0.16235191751587763
+Expenditure,Complete months,Log Linear Regression,24,348109.5302227733,392328.91885925026,-9.340172494698233
+Expenditure,Complete months,Log Linear Regression + Smearing,24,585495.5727999704,630720.5505154319,-25.723977909545237
+Expenditure,Complete months,Log Random Forest,24,128444.82451215282,151097.73236585152,-0.5337092397924341
+Expenditure,Complete months,Log Random Forest + Smearing,24,112699.336679706,130763.82740409522,-0.14868880417419073
+Expenditure,Complete months,Log Linear Regression,36,383672.03948287515,467721.76863314596,-8.28765588428484
+Expenditure,Complete months,Log Linear Regression + Smearing,36,609049.133040478,705941.8077883017,-20.157714624242196
+Expenditure,Complete months,Log Random Forest,36,155527.07664578786,214848.25186259806,-0.9597225873854198
+Expenditure,Complete months,Log Random Forest + Smearing,36,140828.36125965344,190424.45873524513,-0.5394883586792989
+Expenditure,Complete months,Log Linear Regression,46,394265.8962888105,476687.1375454607,-6.583862939322713
+Expenditure,Complete months,Log Linear Regression + Smearing,46,589638.2522929554,707775.0809929406,-15.719148098862703
+Expenditure,Complete months,Log Random Forest,46,153022.02631539103,205732.7704067383,-0.41263693512350685
+Expenditure,Complete months,Log Random Forest + Smearing,46,139202.51582579073,184345.28694243793,-0.13419488907924215

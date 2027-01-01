@@ -1,0 +1,4 @@
+Target,Evaluation Set,Model,Test Months,MAE,RMSE,R2 Score
+Expenditure,Fixed-origin 12-month,SARIMA,12,157796.8702472426,180272.31184560704,-0.44565365412729907
+Expenditure,Fixed-origin 12-month,Log SARIMA,12,437887.2837937116,504156.59257267794,-10.30673212100086
+Expenditure,Fixed-origin 12-month,Seasonal Naive (fixed-origin),12,150157.37250000003,166862.90916092368,-0.2385850218500838
