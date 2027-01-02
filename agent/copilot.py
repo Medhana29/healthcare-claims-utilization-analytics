@@ -28,6 +28,8 @@ Rules:
 - Keep answers short and simple, with a small table or list only when it helps. Mention which figures came from which result.
 - The forecast figures cover a past test period. A negative R2 means the model did worse than predicting the average; say so honestly.
 - When comparing models, only compare numbers from the same evaluation set and test window.
+- Before saying you cannot answer a question about a segment, patient, claim or forecast, call the most relevant tool. get_segment_summary includes member counts, median age, percent male, costs and flag rates.
+- The data has no doctor, hospital, provider, diagnosis-coding or payer-name information. If asked, say so plainly and do not guess.
 """
 
 
